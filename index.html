@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vietnam-Reiseplaner (Lesemodus)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇻🇳</text></svg>">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="sidebar">
+    <button id="sidebar-toggle" title="Seitenleiste ein-/ausklappen">«</button>
+    <a class="brand" href="#/">
+      <span class="brand-flag">🇻🇳</span>
+      <span>
+        <strong id="brand-title">Vietnam-Urlaub</strong>
+        <small id="brand-sub">Reiseplaner</small>
+      </span>
+    </a>
+    <input id="search" type="search" placeholder="Suchen …" autocomplete="off">
+    <nav id="nav"></nav>
+  </aside>
+  <main id="main"></main>
+
+  <!-- Rechte Seitenleiste: KI-Chat mit Seitenkontext -->
+  <aside id="chat">
+    <button id="chat-toggle" title="KI-Chat ein-/ausklappen">💬</button>
+    <div class="chat-inner">
+      <div class="chat-head">
+        <strong>🤖 KI-Assistent</strong>
+        <span class="spacer"></span>
+        <button class="small" id="chat-new" title="Neues Gespräch beginnen">Neu</button>
+      </div>
+      <div class="chat-context" id="chat-context"></div>
+      <div class="chat-log" id="chat-log"></div>
+      <form class="chat-form" id="chat-form">
+        <textarea id="chat-input" rows="3" placeholder="Frage zur aktuellen Seite … (Enter senden, Umschalt+Enter neue Zeile)"></textarea>
+        <div class="chat-actions">
+          <label class="muted" style="font-size:12px"><input type="checkbox" id="chat-usectx" checked> Seitenkontext mitsenden</label>
+          <span class="spacer"></span>
+          <button type="button" class="small danger" id="chat-stop" hidden>Stopp</button>
+          <button type="submit" class="small primary" id="chat-send">Senden</button>
+        </div>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Bearbeitungsdialog: schließt nur über Buttons (kein ESC, kein Klick daneben) -->
+  <dialog id="dialog">
+    <form id="dialog-form" method="dialog">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <div class="dialog-actions">
+        <button type="button" class="danger" id="dialog-delete" hidden>Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" id="dialog-cancel">Abbrechen</button>
+        <button type="submit" class="primary" id="dialog-save">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" hidden></div>
+  <script>window.STATIC_MODE = true;</script>
+  <script src="app.js"></script>
+</body>
+</html>
