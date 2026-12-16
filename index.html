@@ -36,8 +36,11 @@
       <div class="chat-context" id="chat-context"></div>
       <div class="chat-log" id="chat-log"></div>
       <form class="chat-form" id="chat-form">
-        <textarea id="chat-input" rows="3" placeholder="Frage zur aktuellen Seite … (Enter senden, Umschalt+Enter neue Zeile)"></textarea>
+        <div class="chat-attach" id="chat-attach" hidden></div>
+        <textarea id="chat-input" rows="3" placeholder="Frage zur aktuellen Seite … (Enter senden, Umschalt+Enter neue Zeile; Screenshots mit Strg+V einfügen, Dateien hineinziehen)"></textarea>
         <div class="chat-actions">
+          <button type="button" class="small" id="chat-file" title="Datei oder Bild anhängen">📎</button>
+          <input type="file" id="chat-file-input" multiple hidden>
           <label class="muted" style="font-size:12px"><input type="checkbox" id="chat-usectx" checked> Seitenkontext mitsenden</label>
           <span class="spacer"></span>
           <button type="button" class="small danger" id="chat-stop" hidden>Stopp</button>
