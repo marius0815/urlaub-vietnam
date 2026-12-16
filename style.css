@@ -208,6 +208,16 @@ body:not(.chat-closed) #chat-toggle { background: #fff; color: var(--ink); borde
 .typing { color: var(--muted); font-size: 13px; font-style: italic; }
 .chat-form { border-top: 1px solid var(--line); padding: 10px 14px 14px; }
 .chat-form textarea { width: 100%; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+.chat-attach { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.chip-file { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; font-size: 12px; background: #fff; max-width: 100%; }
+.chip-file img { width: 36px; height: 36px; object-fit: cover; border-radius: 4px; }
+.chip-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.chip-file button { border: 0; background: none; cursor: pointer; padding: 0 2px; color: #888; }
+.chip-file.loading { opacity: .5; }
+.msg .files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.msg .files img { max-width: 140px; max-height: 100px; border-radius: 6px; display: block; }
+.msg .files a { font-size: 12px; }
+.chat-form.drop { outline: 2px dashed var(--accent, #c8102e); outline-offset: -4px; }
 .chat-actions { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .proposal { margin-top: 8px; border: 1px solid var(--accent); background: #fff; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
 .proposal-head { font-weight: 600; color: var(--accent); margin-bottom: 4px; }
