@@ -746,7 +746,7 @@ function pageContext() {
   return { label: 'Übersicht', text: `Seite: Übersicht/Dashboard.\n${trip}\nStand der Bereiche: ${JSON.stringify(overview)}\nZiele mit Priorität: ${JSON.stringify(destinations().filter(d => d.priority !== 'offen').map(d => [d.name, d.priority]))}` };
 }
 
-function buildPrompt(question, useCtx) {
+function buildPrompt(question, useCtx, files = []) {
   const parts = [];
   if (!chat.session) parts.push(
     'Du bist der KI-Assistent im Vietnam-Reiseplaner (lokale Web-App in diesem Ordner, siehe CLAUDE.md). ' +
@@ -759,6 +759,7 @@ function buildPrompt(question, useCtx) {
     const sel = lastSelection;
     parts.push(`<seitenkontext>\n${cut(c.text)}${sel ? `\nVom Nutzer markierter Text: „${cut(sel, 3000)}“` : ''}\n</seitenkontext>`);
   }
+  if (files.length) parts.push(`<anhaenge>\nDer Nutzer hat diese Dateien angehängt – lies sie mit dem Read-Werkzeug (Bilder/Screenshots und PDFs kann Read anzeigen) und beziehe sie in die Antwort ein:\n${files.map(f => `- ${f.pfad} (${f.name})`).join('\n')}\n</anhaenge>`);
   parts.push(`Frage: ${question}`);
   return parts.join('\n\n');
 }
@@ -780,7 +781,7 @@ function renderChat() {
     return;
   }
   log.innerHTML = chat.messages.map((m, mi) => {
-    if (m.role === 'user') return `<div class="msg user">${esc(m.text)}${m.ctx ? `<span class="ctx">📎 ${esc(m.ctx)}</span>` : ''}</div>`;
+    if (m.role === 'user') return `<div class="msg user">${esc(m.text)}${m.files?.length ? `<div class="files">${m.files.map(fileLink).join('')}</div>` : ''}${m.ctx ? `<span class="ctx">📎 ${esc(m.ctx)}</span>` : ''}</div>`;
     const props = m.pending || m.error ? [] : parseProposals(m.text);
     const text = m.text.replace(PROPOSAL_RE, '').replace(/```aenderung[\s\S]*$/, '').trim();
     return `<div class="msg ${m.error ? 'err' : 'ai'}">${m.steps?.length ? `<div class="steps">${m.steps.slice(-4).map(s => `<div>${esc(s)}</div>`).join('')}</div>` : ''}
@@ -912,11 +913,49 @@ function updateChatContext() {
   if (!chat.messages.length) renderChat();
 }
 
+// ---------- Anhänge (Dateien / Screenshots) ----------
+let attachments = []; // { name, datei, pfad, bild, loading }
+function isImg(n) { return /\.(png|jpe?g|gif|webp)$/i.test(n); }
+function fileUrl(d) { return '/api/anhaenge/' + encodeURIComponent(d); }
+function fileLink(f) { return isImg(f.datei) ? `<a href="${fileUrl(f.datei)}" target="_blank" title="${esc(f.name)}"><img src="${fileUrl(f.datei)}" alt="${esc(f.name)}"></a>` : `<a href="${fileUrl(f.datei)}" target="_blank">📄 ${esc(f.name)}</a>`; }
+
+function renderAttachments() {
+  const box = $('#chat-attach');
+  box.hidden = !attachments.length;
+  box.innerHTML = attachments.map((a, i) => `<span class="chip-file${a.loading ? ' loading' : ''}" title="${esc(a.name)}">
+    ${a.datei && isImg(a.datei) ? `<img src="${fileUrl(a.datei)}" alt="">` : '📄'}<span>${esc(a.name)}</span>
+    <button type="button" data-rm="${i}" title="Anhang entfernen">✕</button></span>`).join('');
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { attachments.splice(+b.dataset.rm, 1); renderAttachments(); });
+}
+
+async function addFiles(list) {
+  for (const f of list) {
+    let name = f.name || 'datei';
+    if (!f.name || /^image\.(png|jpe?g)$/i.test(f.name)) name = `screenshot-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`;
+    const a = { name, loading: true };
+    attachments.push(a); renderAttachments();
+    try {
+      const res = await fetch('/api/anhaenge', { method: 'POST', headers: { 'X-Dateiname': encodeURIComponent(name), 'Content-Type': 'application/octet-stream' }, body: f });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error || res.status);
+      Object.assign(a, j, { loading: false });
+    } catch (e) {
+      attachments.splice(attachments.indexOf(a), 1);
+      alert(`„${name}“ konnte nicht angehängt werden: ${e.message}`);
+    }
+    renderAttachments();
+  }
+}
+
 async function sendChat(question) {
   question = question.trim();
+  if (attachments.some(a => a.loading)) return alert('Anhänge werden noch hochgeladen …');
+  const files = attachments.map(({ name, datei, pfad }) => ({ name, datei, pfad }));
+  if (!question && files.length) question = 'Sieh dir den Anhang an.';
   if (!question || chatAbort) return;
   const useCtx = $('#chat-usectx').checked;
-  chat.messages.push({ role: 'user', text: question, ctx: useCtx ? pageContext().label + (lastSelection ? ' + Markierung' : '') : '' });
+  attachments = []; renderAttachments();
+  chat.messages.push({ role: 'user', text: question, files, ctx: useCtx ? pageContext().label + (lastSelection ? ' + Markierung' : '') : '' });
   const ai = { role: 'ai', text: '', steps: [], pending: true };
   chat.messages.push(ai);
   renderChat();
@@ -926,7 +965,7 @@ async function sendChat(question) {
   try {
     const res = await fetch('/api/chat', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: chatAbort.signal,
-      body: JSON.stringify({ text: buildPrompt(question, useCtx), session: chat.session }),
+      body: JSON.stringify({ text: buildPrompt(question, useCtx, files), session: chat.session }),
     });
     if (!res.ok || !res.body) throw new Error('Server-Fehler ' + res.status);
     const reader = res.body.getReader(), dec = new TextDecoder();
@@ -961,6 +1000,16 @@ async function sendChat(question) {
 $('#chat-form').onsubmit = e => { e.preventDefault(); sendChat($('#chat-input').value); };
 $('#chat-input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(e.target.value); } });
 $('#chat-stop').onclick = () => chatAbort?.abort();
+$('#chat-file').onclick = () => $('#chat-file-input').click();
+$('#chat-file-input').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('#chat-input').addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.length) { e.preventDefault(); addFiles(files); }
+});
+const chatForm = $('#chat-form');
+chatForm.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); chatForm.classList.add('drop'); } });
+chatForm.addEventListener('dragleave', e => { if (!chatForm.contains(e.relatedTarget)) chatForm.classList.remove('drop'); });
+chatForm.addEventListener('drop', e => { chatForm.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } });
 $('#chat-usectx').onchange = updateChatContext;
 $('#chat-new').onclick = () => {
   if (chat.messages.length && !confirm('Neues Gespräch beginnen? Der bisherige Verlauf wird geleert.')) return;
